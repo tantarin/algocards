@@ -1537,14 +1537,20 @@ const FILE_PATH='problems.js';
 const THEORY_FILE_PATH='theory.js';
 const allPatterns=[...new Set(P.flatMap(p=>[p.p,p.p2].filter(Boolean)))].sort();
 const YANDEX_IDS=new Set(['34','85','86','87','110','104','137','77','79','113','84','83','59','60','63','178','179','111','105','165','62','11','7','56','57','102','100','101','47','48','44','43','99','40','173','22','21','23','122','127','128','91','166','80','183','184','185','186','187','188','189','190','28','129','29','71','74','97','98','92','51','52']);
+// Совпадения по открытым условиям курса AlgoCode «Алгоритмическая секция для Backend».
+const VERY_POPULAR_IDS=new Set(['14','23','26','27','40','57','59','60','77','80','85','86','91','102','113','144','150','151','163','166','174','179','186']);
+function isVeryPopular(p){return VERY_POPULAR_IDS.has(String(p.id));}
 function isYandexProblem(p){return YANDEX_IDS.has(p.id)||p.ya===true;}
 function yandexTagHtml(p){
-  return isYandexProblem(p)
+  return (isYandexProblem(p)
     ?'<span class="tag" style="background:#fc3f1d22;color:#fc3f1d;border:1px solid #fc3f1d44;margin-left:6px">Яндекс</span>'
-    :'';
+    :'')+(isVeryPopular(p)
+    ?'<span class="tag" style="background:#a78bfa22;color:#c4b5fd;border:1px solid #a78bfa66;margin-left:6px">Очень популярные</span>'
+    :'');
 }
 let activeFilter=null;
 let yaFilter=false;
+let veryPopularFilter=false;
 let searchQuery='';
 let fcIdx=0,fcFlipped=false,fcList=[];
 let editMode=false;
@@ -1835,6 +1841,7 @@ function memoryComplexityRank(p){
 
 function getFiltered(){
   let list=yaFilter?P.filter(isYandexProblem):[...P];
+  if(veryPopularFilter)list=list.filter(isVeryPopular);
   if(activeFilter)list=list.filter(p=>p.p===activeFilter||p.p2===activeFilter);
   if(diffFilter)list=list.filter(p=>p.d===diffFilter);
   if(showMarkedOnly)list=list.filter(p=>markedIds.has(p.id));
@@ -1863,7 +1870,8 @@ function getFiltered(){
           String(p.p||'')+' '+
           (p.p2?String(p.p2)+' ':'')+
           lcTitles+' '+
-          (isYandexProblem(p)?'Яндекс популярные ':'')
+          (isYandexProblem(p)?'Яндекс популярные ':'')+
+          (isVeryPopular(p)?'очень популярные ':'')
         ).toLowerCase();
         return haystack.includes(q);
       });
@@ -1916,7 +1924,7 @@ function applyProblemIdFromUrlParams(){
   const se=document.getElementById('search');
   if(se)se.value='';
   if(showMarkedOnly)showMarkedOnly=false;
-  activeFilter=null;diffFilter=null;yaFilter=false;
+  activeFilter=null;diffFilter=null;yaFilter=false;veryPopularFilter=false;
   renderFilters();
   rebuildDailyList();
   let idx=fcList.findIndex(x=>String(x.id)===String(urlId));
@@ -1954,12 +1962,14 @@ function applySearch(){
 
 function renderFilters(){
   const markedCount=markedIds.size;
-  const noFilters=!activeFilter&&!showMarkedOnly&&!diffFilter&&!yaFilter;
+  const noFilters=!activeFilter&&!showMarkedOnly&&!diffFilter&&!yaFilter&&!veryPopularFilter;
   const markedBtn=markedCount>0
     ?`<div class="filter-btn marked-filter${showMarkedOnly?' active':''}" onclick="setShowMarked(${!showMarkedOnly})">⭐ Отмеченные (${markedCount})</div>`
     :'';
   const yaCount=P.filter(isYandexProblem).length;
   const yaBtn=`<div class="filter-btn${yaFilter?' active':''}" style="${yaFilter?'border-color:#fc3f1d;background:#fc3f1d22;color:#fc3f1d':'border-color:#fc3f1d44;color:#fc9d8d'}" onclick="toggleYaFilter()">Популярные (${yaCount})</div>`;
+  const veryPopularCount=P.filter(isVeryPopular).length;
+  const veryPopularBtn=`<div class="filter-btn${veryPopularFilter?' active':''}" style="${veryPopularFilter?'border-color:#a78bfa;background:#a78bfa22;color:#c4b5fd':'border-color:#a78bfa66;color:#c4b5fd'}" onclick="toggleVeryPopularFilter()">Очень популярные (${veryPopularCount})</div>`;
   const diffBtns=[
     {v:'легко',   label:'Лёгкие',  color:'#d0ff14'},
     {v:'средне',  label:'Средние', color:'#ffff33'},
@@ -1972,6 +1982,7 @@ function renderFilters(){
     markedBtn+
     `<div class="filter-btn${noFilters?' active':''}" onclick="clearAllFilters()">Все</div>`+
     yaBtn+
+    veryPopularBtn+
     diffBtns+
     allPatterns.map(p=>`<div class="filter-btn${activeFilter===p&&!showMarkedOnly?' active':''}" onclick="setShowMarked(false);setFilter('${p}')">${p}</div>`).join('');
 }
@@ -1985,7 +1996,7 @@ function setDiffFilter(val){
 }
 
 function clearAllFilters(){
-  activeFilter=null;diffFilter=null;showMarkedOnly=false;yaFilter=false;
+  activeFilter=null;diffFilter=null;showMarkedOnly=false;yaFilter=false;veryPopularFilter=false;
   renderFilters();
   if(searchQuery)fcList=getFiltered();
   else rebuildDailyList();
@@ -1994,6 +2005,14 @@ function clearAllFilters(){
 
 function toggleYaFilter(){
   yaFilter=!yaFilter;
+  renderFilters();
+  if(searchQuery)fcList=getFiltered();
+  else rebuildDailyList();
+  fcIdx=0;fcFlipped=false;renderCard();
+}
+
+function toggleVeryPopularFilter(){
+  veryPopularFilter=!veryPopularFilter;
   renderFilters();
   if(searchQuery)fcList=getFiltered();
   else rebuildDailyList();
